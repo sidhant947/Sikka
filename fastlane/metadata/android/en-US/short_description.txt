@@ -1,0 +1,1 @@
+Offline UPI payment QR code generator with custom amount, note & shareable card.
