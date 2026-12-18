@@ -1,7 +1,16 @@
 package com.sidhant.sikka.util
 
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
+
+data class ScannedUpi(
+    val upiId: String,
+    val payeeName: String?,
+    val amount: String?,
+    val note: String?,
+    val isValid: Boolean
+)
 
 object UpiUriBuilder {
     fun isValidUpiId(upiId: String): Boolean {
@@ -17,6 +26,31 @@ object UpiUriBuilder {
         val parsed = cleaned.toDoubleOrNull() ?: return null
         if (parsed <= 0.0) return null
         return String.format(Locale.US, "%.2f", parsed)
+    }
+
+    fun parseUpi(raw: String): ScannedUpi? {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("upi://", ignoreCase = true)) {
+            return if (trimmed.contains("@")) {
+                ScannedUpi(trimmed, null, null, null, isValidUpiId(trimmed))
+            } else null
+        }
+        val params = mutableMapOf<String, String>()
+        trimmed.substringAfter("?", "").split("&").forEach { part ->
+            val key = part.substringBefore("=").lowercase(Locale.US)
+            if (key.isNotEmpty()) {
+                params[key] = URLDecoder.decode(part.substringAfter("=", ""), "UTF-8")
+            }
+        }
+        val pa = params["pa"]?.trim().orEmpty()
+        if (pa.isEmpty()) return null
+        return ScannedUpi(
+            upiId = pa,
+            payeeName = params["pn"]?.trim()?.takeIf { it.isNotEmpty() },
+            amount = params["am"]?.trim()?.takeIf { it.isNotEmpty() },
+            note = params["tn"]?.trim()?.takeIf { it.isNotEmpty() },
+            isValid = isValidUpiId(pa)
+        )
     }
 
     fun buildUri(

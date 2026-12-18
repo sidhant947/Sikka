@@ -2,14 +2,19 @@ package com.sidhant.sikka.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -50,14 +56,19 @@ import com.sidhant.sikka.util.UpiUriBuilder
 @Composable
 fun ProfileDialog(
     profile: UpiProfile?,
+    nextColorIndex: Int,
     onDismiss: () -> Unit,
-    onSave: (label: String, name: String, upiId: String) -> Unit,
+    onSave: (label: String, name: String, upiId: String, colorIndex: Int) -> Unit,
     onDelete: ((profileId: String) -> Unit)? = null
 ) {
     var label by remember { mutableStateOf(profile?.label ?: "") }
     var payeeName by remember { mutableStateOf(profile?.payeeName ?: "") }
     var upiId by remember { mutableStateOf(profile?.upiId ?: "") }
+    var colorIndex by remember {
+        mutableStateOf(profile?.colorIndex ?: nextColorIndex.mod(ProfileColors.list.size))
+    }
     var attemptedSubmit by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -66,8 +77,58 @@ fun ProfileDialog(
     val commonHandles = remember {
         listOf(
             "@upi",
+            "@okaxis",
+            "@okhdfcbank",
+            "@okicici",
+            "@oksbi",
+            "@ybl",
+            "@axl",
+            "@ibl",
+            "@paytm",
+            "@ptsbi",
+            "@ptaxis",
+            "@ptyes",
+            "@pthdfc",
+            "@sbi",
+            "@icici",
+            "@pnb",
+            "@hdfcbank",
+            "@barodampay",
+            "@abfspay",
+            "@idbi",
+            "@aubank",
+            "@bandhan",
+            "@dlb",
+            "@indus",
+            "@kbl",
+            "@federal",
+            "@uco",
+            "@citi",
+            "@citigold",
+            "@dbs",
+            "@inhdfc",
+            "@freecharge",
+            "@yesg",
+            "@hsbc",
+            "@indianbank",
+            "@allbank",
+            "@indie",
+            "@jio",
+            "@kotak",
+            "@kotakbank",
+            "@ikwik",
+            "@naviaxis",
+            "@unionbankofindia",
+            "@uboi",
+            "@unionbank",
+            "@pz",
+            "@shriramhdfcbank",
+            "@sib",
+            "@slc",
+            "@tmb",
+            "@yespay",
             "@amazonpay"
-        )
+        ).distinct()
     }
 
     val querySuffix = if (upiId.contains("@")) upiId.substringAfter("@") else ""
@@ -166,6 +227,35 @@ fun ProfileDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Text(
+                    text = "Profile Color",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ProfileColors.list.forEachIndexed { index, color ->
+                        val selected = index == colorIndex
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    shape = CircleShape
+                                )
+                                .clickable { colorIndex = index }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = upiId,
                     onValueChange = {
@@ -188,6 +278,13 @@ fun ProfileDialog(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            }
+                            IconButton(onClick = { showScanner = true }) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_qr_scan),
+                                    contentDescription = "Scan UPI QR",
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             IconButton(
                                 onClick = {
@@ -213,7 +310,7 @@ fun ProfileDialog(
                         onDone = {
                             focusManager.clearFocus()
                             if (canSave) {
-                                onSave(label, payeeName, upiId)
+                                onSave(label, payeeName, upiId, colorIndex)
                             } else {
                                 attemptedSubmit = true
                             }
@@ -278,7 +375,7 @@ fun ProfileDialog(
             Button(
                 onClick = {
                     if (canSave) {
-                        onSave(label, payeeName, upiId)
+                        onSave(label, payeeName, upiId, colorIndex)
                     } else {
                         attemptedSubmit = true
                     }
@@ -300,4 +397,16 @@ fun ProfileDialog(
             }
         }
     )
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onUseUpi = { scanned ->
+                upiId = scanned.upiId
+                if (payeeName.isBlank() && !scanned.payeeName.isNullOrBlank()) {
+                    payeeName = scanned.payeeName
+                }
+            }
+        )
+    }
 }

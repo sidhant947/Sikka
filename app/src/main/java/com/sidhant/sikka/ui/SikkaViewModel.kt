@@ -94,7 +94,7 @@ class SikkaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveProfile(label: String, payeeName: String, upiId: String) {
+    fun saveProfile(label: String, payeeName: String, upiId: String, colorIndex: Int) {
         val trimmedLabel = label.trim()
         val trimmedName = payeeName.trim()
         val trimmedUpi = upiId.trim()
@@ -115,18 +115,26 @@ class SikkaViewModel(application: Application) : AndroidViewModel(application) {
                 currentEditing.copy(
                     label = trimmedLabel,
                     payeeName = trimmedName,
-                    upiId = trimmedUpi
+                    upiId = trimmedUpi,
+                    colorIndex = colorIndex
                 )
             } else {
                 UpiProfile(
                     label = trimmedLabel,
                     payeeName = trimmedName,
-                    upiId = trimmedUpi
+                    upiId = trimmedUpi,
+                    colorIndex = colorIndex
                 )
             }
             repository.saveProfile(profile)
             repository.setActiveProfileId(profile.id)
             dismissProfileDialog()
+        }
+    }
+
+    fun moveProfile(profileId: String, delta: Int) {
+        viewModelScope.launch {
+            repository.moveProfile(profileId, delta)
         }
     }
 
@@ -198,6 +206,32 @@ class SikkaViewModel(application: Application) : AndroidViewModel(application) {
                         "Payment card saved to Pictures/Sikka"
                     } else {
                         "Failed to save image"
+                    }
+                )
+            }
+        }
+    }
+
+    fun savePaymentCardAsPdf(context: Context) {
+        val state = _uiState.value
+        val profile = state.activeProfile ?: return
+        val qrBitmap = state.qrBitmap ?: return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val success = ShareCardGenerator.saveCardAsPdf(
+                context = context,
+                payeeName = profile.payeeName,
+                upiId = profile.upiId,
+                amount = state.amount,
+                note = state.note,
+                qrBitmap = qrBitmap
+            )
+            _uiState.update {
+                it.copy(
+                    userMessage = if (success) {
+                        "Payment card saved as PDF to Downloads"
+                    } else {
+                        "Failed to save PDF"
                     }
                 )
             }

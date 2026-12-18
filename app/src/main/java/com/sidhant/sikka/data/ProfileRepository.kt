@@ -57,6 +57,19 @@ class ProfileRepository(private val context: Context) {
         }
     }
 
+    suspend fun moveProfile(profileId: String, delta: Int) {
+        context.dataStore.edit { preferences ->
+            val jsonString = preferences[keyProfiles] ?: "[]"
+            val list = parseProfiles(jsonString).toMutableList()
+            val from = list.indexOfFirst { it.id == profileId }
+            if (from < 0) return@edit
+            val to = (from + delta).coerceIn(0, list.lastIndex)
+            if (from == to) return@edit
+            list.add(to, list.removeAt(from))
+            preferences[keyProfiles] = serializeProfiles(list)
+        }
+    }
+
     suspend fun setActiveProfileId(profileId: String) {
         context.dataStore.edit { preferences ->
             preferences[keyActiveProfileId] = profileId
