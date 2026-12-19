@@ -14,6 +14,7 @@ import com.sidhant.sikka.util.QrCodeGenerator
 import com.sidhant.sikka.util.ShareCardGenerator
 import com.sidhant.sikka.util.UpiUriBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +28,7 @@ class SikkaViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ProfileRepository(application)
     private val _uiState = MutableStateFlow(SikkaUiState())
     val uiState: StateFlow<SikkaUiState> = _uiState.asStateFlow()
+    private var qrGenerationJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -239,27 +241,37 @@ class SikkaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun regenerateQrCode() {
-        viewModelScope.launch {
-            val state = _uiState.value
-            val profile = state.activeProfile
-            if (profile == null || !UpiUriBuilder.isValidUpiId(profile.upiId)) {
-                _uiState.update { it.copy(qrBitmap = null, upiUri = "") }
-                return@launch
-            }
+        val state = _uiState.value
+        val profile = state.activeProfile
+        if (profile == null || !UpiUriBuilder.isValidUpiId(profile.upiId)) {
+            qrGenerationJob?.cancel()
+            _uiState.update { it.copy(qrBitmap = null, upiUri = "") }
+            return
+        }
 
-            val uri = UpiUriBuilder.buildUri(
-                upiId = profile.upiId,
-                payeeName = profile.payeeName,
-                amount = state.amount,
-                note = state.note
-            )
+        val uri = UpiUriBuilder.buildUri(
+            upiId = profile.upiId,
+            payeeName = profile.payeeName,
+            amount = state.amount,
+            note = state.note
+        )
 
+        if (uri == state.upiUri && state.qrBitmap != null) return
+
+        qrGenerationJob?.cancel()
+        _uiState.update { it.copy(qrBitmap = null, upiUri = uri) }
+
+        qrGenerationJob = viewModelScope.launch {
             val bitmap = withContext(Dispatchers.Default) {
                 QrCodeGenerator.generate(uri, 512)
             }
 
-            _uiState.update {
-                it.copy(qrBitmap = bitmap, upiUri = uri)
+            _uiState.update { current ->
+                if (current.upiUri == uri) {
+                    current.copy(qrBitmap = bitmap)
+                } else {
+                    current
+                }
             }
         }
     }
